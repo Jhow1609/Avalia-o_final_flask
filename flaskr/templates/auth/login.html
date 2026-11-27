@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block title %}Login{% endblock %}
+
+{% block extra_css %}
+<style>
+  .login-box {
+    max-width: 500px;
+    margin: 2rem auto;
+    padding: 2.5rem 2.75rem;
+    border-radius: 6px;
+    background: linear-gradient(145deg, #275ba8 0%, #1d498c 55%, #163b75 100%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+    color: #ffffff;
+  }
+  .login-box h1 {
+    font-size: 2.35rem;
+    font-weight: 700;
+    margin-bottom: 0.2rem;
+    letter-spacing: -0.5px;
+  }
+  .login-subtitle {
+    font-size: 0.92rem;
+    color: #dce7f7;
+    margin-bottom: 2rem;
+  }
+  .login-label {
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: #ffffff;
+    text-align: right;
+    padding-right: 0.75rem;
+  }
+  .login-input {
+    background-color: #18427a !important;
+    border: 1px solid #0e2950 !important;
+    color: #ffffff !important;
+    border-radius: 2px;
+    height: 38px;
+  }
+  .login-input:focus {
+    box-shadow: 0 0 0 2px rgba(91, 155, 243, 0.45);
+    border-color: #4b8be0 !important;
+  }
+  .login-input::placeholder {
+    color: #8cb0df;
+  }
+  .login-options {
+    font-size: 0.85rem;
+    color: #eef4fc;
+  }
+  .login-options a {
+    color: #ffffff;
+    text-decoration: underline;
+  }
+  .btn-login-custom {
+    background: linear-gradient(180deg, #528ee0 0%, #3773c8 100%);
+    border: 1px solid #163a6e;
+    color: #ffffff;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 0.55rem 2.6rem;
+    border-radius: 6px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+    text-transform: uppercase;
+  }
+  .btn-login-custom:hover {
+    background: linear-gradient(180deg, #629be8 0%, #427ed4 100%);
+    color: #ffffff;
+  }
+  @media (max-width: 576px) {
+    .login-label {
+      text-align: left;
+      margin-bottom: 0.25rem;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-box">
+  <h1>Login</h1>
+  <p class="login-subtitle">Entre com seus dados corretamente para acessar o sistema.</p>
+
+  <form method="post">
+    <div class="row align-items-center mb-3">
+      <label for="username" class="col-sm-3 login-label">Email:</label>
+      <div class="col-sm-9">
+        <input type="email" class="form-control login-input" name="username" id="username" required>
+      </div>
+    </div>
+
+    <div class="row align-items-center mb-2">
+      <label for="password" class="col-sm-3 login-label">Password:</label>
+      <div class="col-sm-9">
+        <input type="password" class="form-control login-input" name="password" id="password" required>
+      </div>
+    </div>
+
+    <div class="row mb-4">
+      <div class="col-sm-9 offset-sm-3 d-flex justify-content-between align-items-center login-options">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="remember_me" name="remember_me">
+          <label class="form-check-label" for="remember_me">Remember Me</label>
+        </div>
+        <a href="{{ url_for('auth.register') }}">Não tem conta? Cadastre-se</a>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-sm-9 offset-sm-3">
+        <button type="submit" class="btn btn-login-custom">LOGIN</button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

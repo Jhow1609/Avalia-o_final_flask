@@ -1,0 +1,386 @@
+{% extends 'base.html' %}
+
+{% block title %}Cálculos - Contabilidade Oliveira{% endblock %}
+
+{% block extra_css %}
+<style>
+  .tabela-irpf-ref {
+    border-collapse: separate;
+    border-spacing: 8px 8px;
+  }
+  .tabela-irpf-ref thead th {
+    background-color: #0618e0;
+    color: #ffffff;
+    text-align: center;
+    font-weight: 700;
+    padding: 14px 12px;
+    border: none;
+    letter-spacing: 0.4px;
+  }
+  .tabela-irpf-ref tbody td {
+    background-color: #ced9fb;
+    color: #111827;
+    padding: 12px 16px;
+    border: none;
+    font-weight: 500;
+    transition: all 0.2s ease;
+  }
+  .tabela-irpf-ref tbody td:nth-child(2),
+  .tabela-irpf-ref tbody td:nth-child(3) {
+    text-align: center;
+  }
+  .tabela-irpf-ref tbody tr.faixa-ativa td {
+    background-color: #0618e0;
+    color: #ffffff;
+    font-weight: 700;
+    transform: scale(1.01);
+  }
+</style>
+{% endblock %}
+
+{% block header %}
+<div class="border-bottom pb-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h1 class="h2 mb-1">
+      {% if pagina == 'irpf' %}Cálculo de IRPF
+      {% elif pagina == '13-salario' %}Cálculo do 13º salário
+      {% else %}Cálculo de rescisão{% endif %}
+    </h1>
+    <p class="text-muted mb-0">Cliente autenticado: <strong>{{ g.user.username }}</strong> — IRPF, 13º salário e rescisão.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<ul class="nav nav-tabs mb-4" aria-label="Tipos de cálculo">
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if pagina == 'irpf' else '' }}" href="{{ url_for('calculos.painel', pagina='irpf') }}">IRPF</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if pagina == '13-salario' else '' }}" href="{{ url_for('calculos.painel', pagina='13-salario') }}">13º salário</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if pagina == 'rescisao' else '' }}" href="{{ url_for('calculos.painel', pagina='rescisao') }}">Rescisão</a>
+  </li>
+</ul>
+
+<div class="row g-4 mb-4">
+  <!-- Tabela Progressiva Vigente (Limites, Alíquotas e Deduções) -->
+  {% if pagina == 'irpf' %}
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-3 text-primary">Tabela Progressiva Mensal — Limites Vigentes</h5>
+        <div class="table-responsive">
+          <table class="table tabela-irpf-ref mb-0" id="tabelaLimites">
+            <thead>
+              <tr>
+                <th>BASE DE CÁLCULO</th>
+                <th>ALÍQUOTA</th>
+                <th>DEDUÇÃO</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in tabela_irpf %}
+              <tr data-faixa-index="{{ loop.index0 }}">
+                <td>{{ item.faixa }}</td>
+                <td>{{ item.aliquota_txt }}</td>
+                <td>{{ item.deducao_txt }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <small class="text-muted d-block mt-2">
+          * A linha correspondente ao valor digitado é destacada automaticamente.
+        </small>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Formulário de Inserção com Cálculo Conforme Digitação -->
+  <div class="col-lg-{{ '5' if pagina == 'irpf' else '12' }}">
+    <div class="card shadow-sm h-100 border-primary">
+      <div class="card-header bg-primary text-white fw-semibold">
+        {% if pagina == 'irpf' %}Cálculo de IRPF
+        {% elif pagina == '13-salario' %}Cálculo do 13º salário
+        {% else %}Cálculo de rescisão{% endif %}
+      </div>
+      <div class="card-body p-4 d-flex flex-column">
+        {% if pagina == 'irpf' %}
+            <form method="post" action="{{ url_for('calculos.painel', pagina='irpf') }}" id="formIrpf">
+              <input type="hidden" name="tipo_calculo" value="irpf">
+              <div class="mb-3">
+                <label for="base_calculo" class="form-label fw-semibold">Base de Cálculo / Salário Bruto (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control form-control-lg"
+                  id="base_calculo"
+                  name="base_calculo"
+                  placeholder="Digite o valor (ex: 3500.00)"
+                  value="{{ '%.2f'|format(resultado_irpf.base_calculo) if resultado_irpf else '' }}"
+                  required
+                >
+                <div class="form-text">O cálculo é atualizado automaticamente conforme você digita.</div>
+              </div>
+
+              <div class="alert alert-light border mb-3" id="painelResultado">
+                <h6 class="fw-bold text-primary mb-2">Demonstrativo do Cálculo:</h6>
+                <ul class="list-unstyled mb-0 small">
+                  <li><strong>Base de Cálculo:</strong> <span id="resBase">R$ {{ "%.2f"|format(resultado_irpf.base_calculo) if resultado_irpf else "0,00" }}</span></li>
+                  <li><strong>Faixa Enquadrada:</strong> <span id="resFaixa">{{ resultado_irpf.faixa_descricao if resultado_irpf else "Até R$ 2.428,80" }}</span></li>
+                  <li><strong>Alíquota Aplicada:</strong> <span id="resAliquota">{{ resultado_irpf.aliquota_txt if resultado_irpf else "Isento" }}</span></li>
+                  <li><strong>Parcela a Deduzir:</strong> <span id="resDeducao">R$ {{ "%.2f"|format(resultado_irpf.deducao) if resultado_irpf else "0,00" }}</span></li>
+                  <li class="text-danger mt-1"><strong>Imposto de Renda Devido:</strong> <span id="resImposto">R$ {{ "%.2f"|format(resultado_irpf.desconto) if resultado_irpf else "0,00" }}</span></li>
+                  <li class="text-success fs-6 mt-1"><strong>Valor Líquido Estimado:</strong> <span id="resLiquido">R$ {{ "%.2f"|format(resultado_irpf.salario_liquido) if resultado_irpf else "0,00" }}</span></li>
+                </ul>
+              </div>
+
+              <div class="d-grid mt-auto">
+                <button type="submit" class="btn btn-primary">Calcular Imposto de Renda</button>
+              </div>
+            </form>
+        {% elif pagina == '13-salario' %}
+            <form method="post" action="{{ url_for('calculos.painel', pagina='13-salario') }}" id="formDecimoTerceiro">
+              <input type="hidden" name="tipo_calculo" value="decimo_terceiro">
+              <div class="mb-3">
+                <label for="salario_base_decimo" class="form-label fw-semibold">Salário Base (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control"
+                  id="salario_base_decimo"
+                  name="salario_base"
+                  placeholder="Ex: 2500.00"
+                  value="{{ '%.2f'|format(resultado_13.salario_base) if resultado_13 else '' }}"
+                  required
+                >
+              </div>
+              <div class="mb-3">
+                <label for="meses_trabalhados_decimo" class="form-label fw-semibold">Meses trabalhados no ano</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  class="form-control"
+                  id="meses_trabalhados_decimo"
+                  name="meses_trabalhados"
+                  placeholder="Ex: 6"
+                  value="{{ resultado_13.meses_trabalhados if resultado_13 else '' }}"
+                  required
+                >
+              </div>
+              <fieldset class="mb-3">
+                <legend class="form-label fw-semibold">Modelo de pagamento</legend>
+                <div class="btn-group w-100" role="group" aria-label="Modelo de pagamento do 13º salário">
+                  <input class="btn-check" type="radio" name="modelo_13" id="modelo-primeira" value="primeira" {{ 'checked' if modelo_13_selecionado == 'primeira' else '' }}>
+                  <label class="btn btn-outline-primary" for="modelo-primeira">1ª parcela</label>
+                  <input class="btn-check" type="radio" name="modelo_13" id="modelo-segunda" value="segunda" {{ 'checked' if modelo_13_selecionado == 'segunda' else '' }}>
+                  <label class="btn btn-outline-primary" for="modelo-segunda">2ª parcela</label>
+                  <input class="btn-check" type="radio" name="modelo_13" id="modelo-unica" value="unica" {{ 'checked' if modelo_13_selecionado == 'unica' else '' }}>
+                  <label class="btn btn-outline-primary" for="modelo-unica">Parcela única</label>
+                </div>
+              </fieldset>
+
+              {% if resultado_13 %}
+              <div class="alert alert-success border mb-3">
+                <h6 class="fw-bold mb-2">Estimativa do 13º salário:</h6>
+                <ul class="list-unstyled mb-2 small">
+                  <li><strong>13º bruto proporcional:</strong> R$ {{ "%.2f"|format(resultado_13.valor_bruto) }}</li>
+                  <li><strong>1ª parcela (bruta):</strong> R$ {{ "%.2f"|format(resultado_13.primeira_parcela) }}</li>
+                  <li><strong>2ª parcela (após descontos):</strong> R$ {{ "%.2f"|format(resultado_13.segunda_parcela) }}</li>
+                  <li><strong>INSS estimado:</strong> R$ {{ "%.2f"|format(resultado_13.desconto_inss) }}</li>
+                  <li><strong>IRRF estimado:</strong> R$ {{ "%.2f"|format(resultado_13.desconto_irrf) }}</li>
+                </ul>
+                <p class="mb-1 fw-semibold">
+                  {% if modelo_13_selecionado == 'primeira' %}Valor da 1ª parcela
+                  {% elif modelo_13_selecionado == 'segunda' %}Valor líquido da 2ª parcela
+                  {% else %}Valor líquido em parcela única{% endif %}:
+                </p>
+                <p class="mb-0 fs-5 text-success fw-bold">R$ {{ "%.2f"|format(resultado_13.valor_a_receber) }}</p>
+                <small class="d-block mt-2">Estimativa pelas faixas tributárias cadastradas no sistema. A 1ª parcela é apresentada sem descontos, aplicados na 2ª parcela ou no pagamento único.</small>
+              </div>
+              {% endif %}
+
+              <div class="d-grid">
+                <button type="submit" class="btn btn-primary">Calcular 13º salário</button>
+              </div>
+            </form>
+        {% else %}
+            <form method="post" action="{{ url_for('calculos.painel', pagina='rescisao') }}" id="formRescisao">
+              <input type="hidden" name="tipo_calculo" value="rescisao">
+              <div class="mb-3">
+                <label for="salario_base_recisao" class="form-label fw-semibold">Salário Base (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="form-control"
+                  id="salario_base_recisao"
+                  name="salario_base_recisao"
+                  placeholder="Ex: 2500.00"
+                  value="{{ '%.2f'|format(resultado_recisao.salario_base) if resultado_recisao else '' }}"
+                  required
+                >
+              </div>
+              <div class="mb-3">
+                <label for="meses_trabalhados_recisao" class="form-label fw-semibold">Meses trabalhados no ano</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  class="form-control"
+                  id="meses_trabalhados_recisao"
+                  name="meses_trabalhados_recisao"
+                  placeholder="Ex: 6"
+                  value="{{ resultado_recisao.meses_trabalhados if resultado_recisao else '' }}"
+                  required
+                >
+              </div>
+              <div class="mb-3">
+                <label for="motivo_rescisao" class="form-label fw-semibold">Motivo do desligamento</label>
+                <select class="form-select" id="motivo_rescisao" name="motivo_rescisao" required>
+                  <option value="sem_justa_causa" {{ 'selected' if resultado_recisao and resultado_recisao.motivo == 'sem_justa_causa' else '' }}>Sem justa causa</option>
+                  <option value="pedido_demissao" {{ 'selected' if resultado_recisao and resultado_recisao.motivo == 'pedido_demissao' else '' }}>Pedido de demissão</option>
+                  <option value="justa_causa" {{ 'selected' if resultado_recisao and resultado_recisao.motivo == 'justa_causa' else '' }}>Justa causa</option>
+                  <option value="acordo_mutuo" {{ 'selected' if resultado_recisao and resultado_recisao.motivo == 'acordo_mutuo' else '' }}>Acordo mútuo</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label for="ferias_vencidas_periodos" class="form-label fw-semibold">Períodos de férias vencidas</label>
+                <input
+                  type="number"
+                  min="0"
+                  class="form-control"
+                  id="ferias_vencidas_periodos"
+                  name="ferias_vencidas_periodos"
+                  placeholder="Ex: 1"
+                  value="{{ resultado_recisao.ferias_vencidas_periodos if resultado_recisao else 0 }}"
+                  required
+                >
+                <div class="form-text">Informe quantos períodos completos de férias vencidas existem.</div>
+              </div>
+              <div class="mb-3">
+                <label for="tempo_trabalhado_meses" class="form-label fw-semibold">Tempo trabalhado na empresa (meses)</label>
+                <input
+                  type="number"
+                  min="1"
+                  class="form-control"
+                  id="tempo_trabalhado_meses"
+                  name="tempo_trabalhado_meses"
+                  placeholder="Ex: 24"
+                  value="{{ resultado_recisao.tempo_trabalhado_meses if resultado_recisao else '' }}"
+                  required
+                >
+                <div class="form-text">O FGTS será estimado com depósito mensal de 8% do salário e sobre o 13º proporcional.</div>
+              </div>
+
+              {% if resultado_recisao %}
+              <div class="alert alert-success border mb-3">
+                <h6 class="fw-bold mb-2">Estimativa da rescisão:</h6>
+                <ul class="list-unstyled mb-2 small">
+                  <li><strong>Motivo:</strong> {{ resultado_recisao.motivo_descricao }}</li>
+                  <li><strong>Saldo de salário:</strong> R$ {{ "%.2f"|format(resultado_recisao.saldo_salario) }}</li>
+                  <li><strong>13º proporcional:</strong> R$ {{ "%.2f"|format(resultado_recisao.decimo_terceiro) }}</li>
+                  <li><strong>Férias proporcionais:</strong> R$ {{ "%.2f"|format(resultado_recisao.ferias_proporcionais) }}</li>
+                  <li><strong>Férias vencidas:</strong> R$ {{ "%.2f"|format(resultado_recisao.ferias_vencidas) }}</li>
+                  <li><strong>1/3 de férias:</strong> R$ {{ "%.2f"|format(resultado_recisao.terco_constitucional) }}</li>
+                  <li><strong>FGTS estimado sobre salários:</strong> R$ {{ "%.2f"|format(resultado_recisao.fgts_salarios) }}</li>
+                  <li><strong>FGTS estimado sobre 13º:</strong> R$ {{ "%.2f"|format(resultado_recisao.fgts_decimo_terceiro) }}</li>
+                  <li><strong>FGTS estimado acumulado:</strong> R$ {{ "%.2f"|format(resultado_recisao.saldo_fgts) }}</li>
+                  <li><strong>Multa rescisória do FGTS ({{ "%.0f"|format(resultado_recisao.percentual_multa_fgts) }}%):</strong> R$ {{ "%.2f"|format(resultado_recisao.multa_fgts) }}</li>
+                </ul>
+                <p class="mb-0 fs-5 text-success fw-bold">
+                  Total estimado incluindo FGTS: R$ {{ "%.2f"|format(resultado_recisao.total_estimado) }}
+                </p>
+                <small class="d-block mt-2">Estimativa simplificada: considera salário constante, sem atualização monetária, juros ou saques do FGTS. O direito ao saque depende do motivo do desligamento.</small>
+              </div>
+              {% endif %}
+
+              <div class="d-grid">
+                <button type="submit" class="btn btn-primary">Calcular rescisão</button>
+              </div>
+            </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+{% if pagina == 'irpf' %}
+<script>
+  const inputBase = document.getElementById('base_calculo');
+  const linhasTabela = document.querySelectorAll('#tabelaLimites tbody tr');
+
+  function formatarBRL(valor) {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function destacarFaixa(valor) {
+    let idx = 0;
+    if (valor <= 2428.80) idx = 0;
+    else if (valor <= 2826.65) idx = 1;
+    else if (valor <= 3751.05) idx = 2;
+    else if (valor <= 4664.68) idx = 3;
+    else idx = 4;
+
+    linhasTabela.forEach((tr, i) => {
+      tr.classList.toggle('faixa-ativa', i === idx);
+    });
+  }
+
+  let debounceTimer;
+  inputBase.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      const val = parseFloat(inputBase.value.replace(',', '.'));
+      if (isNaN(val) || val < 0) {
+        destacarFaixa(0);
+        document.getElementById('resBase').textContent = formatarBRL(0);
+        document.getElementById('resFaixa').textContent = 'Até R$ 2.428,80';
+        document.getElementById('resAliquota').textContent = 'Isento';
+        document.getElementById('resDeducao').textContent = formatarBRL(0);
+        document.getElementById('resImposto').textContent = formatarBRL(0);
+        document.getElementById('resLiquido').textContent = formatarBRL(0);
+        return;
+      }
+
+      destacarFaixa(val);
+
+      try {
+        const resp = await fetch("{{ url_for('calculos.api_calcular_irpf') }}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_calculo: val })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          document.getElementById('resBase').textContent = formatarBRL(data.base_calculo);
+          document.getElementById('resFaixa').textContent = data.faixa_descricao;
+          document.getElementById('resAliquota').textContent = data.aliquota_txt;
+          document.getElementById('resDeducao').textContent = formatarBRL(data.deducao);
+          document.getElementById('resImposto').textContent = formatarBRL(data.desconto);
+          document.getElementById('resLiquido').textContent = formatarBRL(data.salario_liquido);
+        }
+      } catch (err) {
+        console.error('Erro ao consultar API de cálculo:', err);
+      }
+    }, 150);
+  });
+
+  // Destaca faixa inicial se já houver valor preenchido
+  if (inputBase.value) {
+    destacarFaixa(parseFloat(inputBase.value) || 0);
+  } else {
+    destacarFaixa(0);
+  }
+</script>
+{% endif %}
+{% endblock %}

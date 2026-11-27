@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Novo Post{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h2 class="mb-4">Criar Publicação</h2>
+        <form method="post" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label for="title" class="form-label">Título</label>
+            <input type="text" class="form-control" name="title" id="title" value="{{ request.form['title'] }}" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="imagem_post" class="form-label">Imagem de destaque (opcional)</label>
+            <input class="form-control" type="file" id="imagem_post" name="imagem_post" accept="image/png, image/jpeg, image/gif, image/webp">
+          </div>
+
+          <div class="mb-4">
+            <label for="body" class="form-label">Conteúdo</label>
+            <textarea class="form-control" name="body" id="body" rows="6" required>{{ request.form['body'] }}</textarea>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Publicar</button>
+            <a href="{{ url_for('blog.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

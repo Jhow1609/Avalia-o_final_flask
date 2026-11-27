@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar "{{ post.title }}"{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body p-4">
+        <h2 class="mb-4">Editar Publicação</h2>
+
+        <form method="post" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label for="title" class="form-label">Título</label>
+            <input type="text" class="form-control" name="title" id="title" value="{{ request.form['title'] or post.title }}" required>
+          </div>
+
+          {% if post.imagem_post %}
+            <div class="mb-3">
+              <label class="form-label d-block">Imagem Atual</label>
+              <img src="{{ url_for('static', filename='uploads/' + post.imagem_post) }}" alt="Imagem atual" class="img-thumbnail" style="max-height: 180px;">
+            </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <label for="imagem_post" class="form-label">Alterar Imagem (opcional)</label>
+            <input class="form-control" type="file" id="imagem_post" name="imagem_post" accept="image/png, image/jpeg, image/gif, image/webp">
+          </div>
+
+          <div class="mb-4">
+            <label for="body" class="form-label">Conteúdo</label>
+            <textarea class="form-control" name="body" id="body" rows="6" required>{{ request.form['body'] or post.body }}</textarea>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+              <a href="{{ url_for('blog.index') }}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+          </div>
+        </form>
+
+        <hr class="my-4">
+
+        <form action="{{ url_for('blog.delete', id=post.id) }}" method="post" onsubmit="return confirm('Tem certeza que deseja excluir este post?');">
+          <button type="submit" class="btn btn-danger btn-sm">Excluir Publicação</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
